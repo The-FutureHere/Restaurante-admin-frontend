@@ -8,7 +8,8 @@ import type {
 } from "../types";
 
 const BASE: string =
-  import.meta.env.VITE_API_URL || "https://restaurante-backend-vow0.onrender.com/api";
+  import.meta.env.VITE_API_URL ||
+  "https://restaurante-backend-vow0.onrender.com/api";
 
 export type AuthResponse = {
   token: string;
@@ -54,8 +55,9 @@ export type MesasQuantidade = {
   quantidade: number;
 };
 
-
-
+export type ImagemUploadResponse = {
+  url: string;
+};
 
 export type CadastroRestauranteRequest = {
   nome_restaurante: string;
@@ -203,6 +205,41 @@ export const api = {
       method: "DELETE",
     }),
 
+  enviarImagemProduto: async (arquivo: File): Promise<ImagemUploadResponse> => {
+    const token = localStorage.getItem("auth_token");
+
+    const formulario = new FormData();
+    formulario.append("arquivo", arquivo);
+
+    // Sem "Content-Type": o navegador define multipart com o boundary correto.
+    const response = await fetch(`${BASE}/produtos/imagem`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formulario,
+    });
+
+    if (response.status === 401 && token) {
+      localStorage.removeItem("auth_token");
+      localStorage.removeItem("auth_user");
+
+      window.location.href = "/login";
+
+      throw new Error("Sua sessão expirou. Faça login novamente.");
+    }
+
+    const body = await response.json().catch(() => null);
+
+    if (!response.ok) {
+      throw new Error(
+        body?.message ||
+          body?.error ||
+          `Erro ${response.status}: ${response.statusText}`
+      );
+    }
+
+    return body as ImagemUploadResponse;
+  },
+
   pedidos: () => request<Pedido[]>("/pedidos"),
 
   statusPedido: (id: string, status: Pedido["status"]) =>
@@ -260,5 +297,4 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ quantidade }),
     }),
-
 };
